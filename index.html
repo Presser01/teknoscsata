@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>Terráriumi Teknőscsata</title>
+    <!-- (first of all: the code itself may fail to come) -->
+    <script>window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') { window.__noCode = true; if (window.__boot) window.__boot.bad(); } }, true);</script>
+    <!-- fetched beside the code, not after it (gen/externalModels.ts asks for them) -->
+    <link rel="preload" href="./models/turtle.glb" as="fetch" crossorigin />
+    <link rel="preload" href="./models/owner.glb" as="fetch" crossorigin />
+    <!-- seen at once, before any code or style sheet is here. ui/loading.ts copies the picture and uses the same styles. Every
+         moving part is an element of its own that only changes its `transform`: the browser goes on moving those while the page
+         itself stands still (parts inside one SVG would stop) -->
+    <style>
+      html, body { margin: 0; background: #17100a; }
+      #boot, .loading-cover { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 42%, #5a4630, #17100a 78%); }
+      #boot { transition: opacity .35s; }
+      #boot.gone { opacity: 0; pointer-events: none; }
+      .loading-cover { z-index: 200; opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+      .loading-cover.show { opacity: 1; visibility: visible; transition: none; }
+      .loading-cover:not(.show) * { animation-play-state: paused !important; }
+      .ld-box { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px; text-align: center; color: #ffd36b; font: 800 24px/1.25 'Segoe UI', system-ui, sans-serif; text-shadow: 0 2px 0 #1a120a; }
+      .ld-box small { font-size: 15px; font-weight: 600; opacity: .8; min-height: 40px; max-width: 420px; }
+      .ld-box button { font: inherit; font-size: 18px; padding: 10px 24px; border-radius: 14px; border: 3px solid #1a120a; background: #6fc44e; color: #1a120a; cursor: pointer; text-shadow: none; }
+      /* one heave takes 1.7 s: they lean in and tremble (to 42%), it gives and the sledge jerks on (to 72%), a breath */
+      .ld-pic { position: relative; display: flex; align-items: flex-end; justify-content: center; width: min(900px, 100vw); height: 196px; overflow: hidden; --l: 86px; --bar: calc(100% - 298px); }
+      .ld-pic svg { position: absolute; left: 0; top: 0; overflow: visible; }
+      .ld-pic i { position: absolute; display: block; will-change: transform; }
+      /* The loading bar lies in a trough in the ground. They drag it out of the left: `.ld-fill` is the bar and `.ld-train` the
+         grip on its front end with both turtles, window.__ldBar moves the two as one, so where they are is how far it is. */
+      .ld-train { position: absolute; left: var(--l); width: var(--bar); bottom: 66px; height: 0; will-change: transform; z-index: 2; }
+      .ld-big { width: 132px; height: 110px; position: absolute; left: 50px; bottom: -4px; animation: ld-pull 1.7s infinite; will-change: transform; transform-origin: 40% 100%; z-index: 2; }
+      .ld-baby { width: 58px; height: 46px; position: absolute; right: calc(100% + 11px); bottom: -3px; animation: ld-push 1.7s infinite; will-change: transform; transform-origin: 40% 100%; }
+      .ld-baby > div { position: absolute; left: 0; bottom: 0; width: 132px; height: 110px; transform: scale(.42); transform-origin: 0 100%; }
+      .ld-grip { position: absolute; left: 0; bottom: 0; animation: ld-jerk 1.7s infinite; will-change: transform; }
+      .ld-grip::before { content: ''; position: absolute; left: -9px; bottom: -17px; width: 9px; height: 64px; box-sizing: content-box; border: 3px solid #1a120a; border-radius: 6px; background: linear-gradient(90deg, #d59a58, #94592a); }
+      .ld-grip::after { content: ''; position: absolute; left: -12px; bottom: 30px; width: 15px; height: 9px; border: 2.5px solid #1a120a; border-radius: 4px; background: #e9d3a0; }
+      .ld-rope { left: 4px; bottom: 34px; width: 58px; height: 5px; border-radius: 3px; background: #e9d3a0; border: 1.5px solid #1a120a; transform-origin: 0 50%; animation: ld-rope 1.7s infinite; }
+      .ld-text { position: absolute; left: var(--l); width: var(--bar); bottom: 9px; height: 50px; display: grid; place-items: center; box-sizing: border-box; border-radius: 12px; border: 3px solid #1a120a; overflow: hidden; line-height: 1.05;
+        background: linear-gradient(#2c1c10, #4d331d); color: #fff8e2; text-shadow: 0 2px 0 #1a120a, 0 0 4px #1a120a, 0 0 4px #1a120a; }
+      .ld-text span { position: relative; font-size: 20px; white-space: nowrap; }
+      .bad .ld-text span { white-space: normal; font-size: 17px; }
+      .ld-fill { left: 0; top: 0; width: 100%; height: 100%; transform: translateX(-100%); }
+      .ld-fill i { right: 0; top: 0; width: calc(100% + 30px); height: 100%; box-sizing: border-box; border-right: 5px solid #f3ffb8; animation: ld-jerk 1.7s infinite;
+        background: linear-gradient(rgba(255, 255, 255, .38), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .14)), repeating-linear-gradient(115deg, #6fc63f 0 14px, #5cb032 14px 28px); }
+      .ld-leg { width: 20px; height: 32px; transform-origin: 50% 4px; animation: ld-step 1.7s infinite; }
+      .ld-leg.b { animation-name: ld-step2; }
+      .ld-body { left: 0; top: 0; width: 132px; height: 110px; animation: ld-shake .09s linear infinite alternate; }
+      .ld-drop { width: 8px; height: 11px; border-radius: 60% 60% 50% 50% / 80% 80% 40% 40%; background: #8fd8ff; border: 1.5px solid #2a6a92; opacity: 0; animation: ld-sweat 1.7s infinite; }
+      .ld-drop.b { animation-name: ld-sweat2; animation-delay: .12s; } .ld-drop.c { animation-delay: .3s; }
+      .ld-dust { width: 13px; height: 13px; border-radius: 50%; background: #d9c39a; opacity: 0; animation: ld-puff 1.7s infinite; }
+      .ld-dust.b { animation-delay: .12s; width: 9px; height: 9px; }
+      .ld-ground { left: 0; bottom: 0; width: 1040px; height: 68px; background: linear-gradient(#5f9c3d 5px, #1a120a 5px 7px, #c9a570 7px, #a98350); }
+      .ld-easy { opacity: 0; }
+      .ld-sigh { width: 15px; height: 12px; border-radius: 50%; background: #fff; opacity: 0; }
+      /* there: he lets go, sits down and breathes out, the little one hops */
+      .ld-done .ld-hard { opacity: 0; } .ld-done .ld-easy { opacity: 1; }
+      .ld-done .ld-body, .ld-done .ld-grip, .ld-done .ld-fill i, .ld-done .ld-drop, .ld-done .ld-dust { animation: none; }
+      .ld-done .ld-rope { animation: none; transform: rotate(9deg); }
+      .ld-done .ld-leg { animation: none; transform: rotate(-64deg) scaleY(.8); } .ld-done .ld-leg.b { transform: rotate(62deg) scaleY(.8); }
+      .ld-done .ld-big { animation: ld-phew .9s ease-out both; }
+      .ld-done .ld-baby { animation: ld-hop .3s ease-out infinite alternate; }
+      .ld-done .ld-sigh { animation: ld-breath .75s .12s ease-out both; } .ld-done .ld-sigh.b { animation-delay: .3s; }
+      .ld-done .ld-baby .ld-sigh { animation: none; }
+      @media (max-width: 640px) { .ld-pic { zoom: .72; width: 138vw; } .ld-text span { font-size: 18px; } }
+      #boot.bad * { animation-play-state: paused; }
+      @keyframes ld-phew { 0% { transform: translateX(8px) rotate(4deg); } 30% { transform: translateY(16px) scale(1.07, .9); } 55% { transform: translateY(13px) scale(.98, 1.03); } 100% { transform: translateY(14px); } }
+      @keyframes ld-hop { from { transform: none; } to { transform: translateY(-14px) rotate(-8deg); } }
+      @keyframes ld-breath { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(34px, -10px) scale(1.9); } }
+      @keyframes ld-pull { 0%, 100% { transform: none; } 14% { transform: translateX(3px) rotate(5deg); } 42% { transform: translateX(6px) rotate(9deg); } 60% { transform: translateX(15px) rotate(3deg); } 74% { transform: translateX(12px) rotate(-3deg); } }
+      @keyframes ld-push { 0%, 100% { transform: translateX(-2px); } 14%, 42% { transform: translateX(1px) rotate(8deg); } 62% { transform: translateX(8px) rotate(3deg); } 76% { transform: translateX(4px) rotate(-3deg); } }
+      @keyframes ld-jerk { 0%, 14%, 100% { transform: none; } 42% { transform: translateX(1px); } 62% { transform: translateX(10px); } 74% { transform: translateX(8px); } }
+      @keyframes ld-rope { 0%, 100% { transform: rotate(5deg) scaleX(.96); } 14%, 60% { transform: none; } 74% { transform: rotate(6deg); } }
+      @keyframes ld-step { 0%, 100% { transform: rotate(-22deg); } 42% { transform: rotate(8deg); } 60% { transform: rotate(34deg); } 80% { transform: rotate(-8deg); } }
+      @keyframes ld-step2 { 0%, 100% { transform: rotate(24deg); } 42% { transform: rotate(34deg); } 60% { transform: rotate(-26deg); } 80% { transform: rotate(4deg); } }
+      @keyframes ld-shake { from { transform: translateX(-.7px); } to { transform: translateX(.7px); } }
+      @keyframes ld-sweat { 0%, 8% { opacity: 0; transform: none; } 16% { opacity: 1; } 45% { opacity: 1; transform: translate(-16px, -20px) rotate(-35deg); } 62%, 100% { opacity: 0; transform: translate(-28px, 4px) rotate(-60deg); } }
+      @keyframes ld-sweat2 { 0%, 8% { opacity: 0; transform: none; } 16% { opacity: 1; } 45% { opacity: 1; transform: translate(10px, -22px) rotate(30deg); } 62%, 100% { opacity: 0; transform: translate(20px, 0) rotate(60deg); } }
+      @keyframes ld-puff { 0%, 44% { opacity: 0; transform: scale(.3); } 52% { opacity: .85; } 80%, 100% { opacity: 0; transform: translate(-26px, -10px) scale(1.7); } }
+    </style>
+    <script type="module" crossorigin src="./assets/index-BBFwi7mH.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DUE7vweZ.css">
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="boot" role="status" data-no-i18n><div class="ld-box">
+      <div class="ld-pic">
+        <i class="ld-ground"><svg width="1040" height="68"><path d="M20 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M100 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M180 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M260 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M340 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M420 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M500 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M580 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M660 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M740 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M820 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M900 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M980 6q-3-6-7-8m7 8q0-7 1-11m0 11q3-6 8-7" stroke="#6fae4a" stroke-width="3" fill="none" stroke-linecap="round"/></svg></i>
+        <b class="ld-text"><i class="ld-fill"><i></i></i><span id="boot-t">Betöltés…</span></b>
+        <div class="ld-train"><div class="ld-baby"><div><i class="ld-leg b" style="left:26px;top:78px"><svg width="20" height="32"><path d="M4 2h12v20q5 1 4 8H3q-1-4 1-8z" fill="#569a3a" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/></svg></i><i class="ld-leg" style="left:74px;top:78px"><svg width="20" height="32"><path d="M4 2h12v20q5 1 4 8H3q-1-4 1-8z" fill="#569a3a" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/></svg></i><i class="ld-body"><svg width="132" height="110"><path d="M9 82q-10 1-10 7 7 2 14-3z" fill="#7cc957" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/><path d="M82 78Q92 66 98 52q4-16 20-15 15 2 14 17-2 14-18 14-8 14-26 20z" fill="#7cc957" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/><path d="M8 84q45 12 90 0l-3 8q-42 9-84 0z" fill="#f2dfa0" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/><path d="M6 84C6 46 26 24 53 24s47 22 47 60q-47 9-94 0z" fill="#e79a4c" stroke="#1f3316" stroke-width="3" stroke-linejoin="round"/><g fill="#f6c06f" stroke="#1f3316" stroke-width="2" stroke-linejoin="round"><path d="M41 40h24l10 16-10 16H41L31 56z"/><path d="M27 58l8 15-4 11-22-3q1-13 5-22z"/><path d="M79 58l-8 15 4 11 22-3q-1-13-5-22z"/></g><path d="M22 44q10-13 24-14" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/><g class="ld-hard"><path d="M112 45l9 4-9 4" fill="none" stroke="#1a120a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M109 40l13 3" stroke="#1f3316" stroke-width="3" stroke-linecap="round"/><rect x="114" y="57" width="15" height="7" rx="3" fill="#fff" stroke="#1a120a" stroke-width="2"/><path d="M119 57v7M124 57v7M114 60.500h15" stroke="#1a120a" stroke-width="1.200"/><ellipse cx="107" cy="58" rx="5" ry="3.500" fill="#ff6f5a" opacity=".85"/></g><g class="ld-easy"><circle cx="117" cy="47" r="5.500" fill="#1a120a"/><circle cx="119" cy="45" r="2" fill="#fff"/><path d="M112 58q8 9 17 0z" fill="#8c2f2a" stroke="#1a120a" stroke-width="2" stroke-linejoin="round"/><ellipse cx="107" cy="57" rx="5" ry="3.500" fill="#ff8f7a" opacity=".8"/></g></svg></i><i class="ld-leg" style="left:12px;top:78px"><svg width="20" height="32"><path d="M4 2h12v20q5 1 4 8H3q-1-4 1-8z" fill="#6cb84a" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/></svg></i><i class="ld-leg b" style="left:62px;top:78px"><svg width="20" height="32"><path d="M4 2h12v20q5 1 4 8H3q-1-4 1-8z" fill="#6cb84a" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/></svg></i><i class="ld-drop" style="left:100px;top:32px"></i><i class="ld-drop b" style="left:114px;top:26px"></i><i class="ld-drop c" style="left:92px;top:40px"></i></div></div>
+        <div class="ld-grip"><i class="ld-rope"></i></div>
+        <div class="ld-big"><i class="ld-sigh" style="left:134px;top:50px"></i><i class="ld-sigh b" style="left:138px;top:56px"></i><i class="ld-dust" style="left:10px;top:98px"></i><i class="ld-dust b" style="left:30px;top:100px"></i><i class="ld-leg b" style="left:26px;top:78px"><svg width="20" height="32"><path d="M4 2h12v20q5 1 4 8H3q-1-4 1-8z" fill="#569a3a" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/></svg></i><i class="ld-leg" style="left:74px;top:78px"><svg width="20" height="32"><path d="M4 2h12v20q5 1 4 8H3q-1-4 1-8z" fill="#569a3a" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/></svg></i><i class="ld-body"><svg width="132" height="110"><path d="M9 82q-10 1-10 7 7 2 14-3z" fill="#7cc957" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/><path d="M82 78Q92 66 98 52q4-16 20-15 15 2 14 17-2 14-18 14-8 14-26 20z" fill="#7cc957" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/><path d="M8 84q45 12 90 0l-3 8q-42 9-84 0z" fill="#f2dfa0" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/><path d="M6 84C6 46 26 24 53 24s47 22 47 60q-47 9-94 0z" fill="#4f9a58" stroke="#1f3316" stroke-width="3" stroke-linejoin="round"/><g fill="#7cc06a" stroke="#1f3316" stroke-width="2" stroke-linejoin="round"><path d="M41 40h24l10 16-10 16H41L31 56z"/><path d="M27 58l8 15-4 11-22-3q1-13 5-22z"/><path d="M79 58l-8 15 4 11 22-3q-1-13-5-22z"/></g><path d="M22 44q10-13 24-14" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4" stroke-linecap="round"/><path d="M88 26q15 26 8 60" fill="none" stroke="#1a120a" stroke-width="9"/><path d="M88 26q15 26 8 60" fill="none" stroke="#e9d3a0" stroke-width="5"/><path d="M6 68L92 60" stroke="#1a120a" stroke-width="6"/><path d="M6 68L92 60" stroke="#e9d3a0" stroke-width="3"/><g class="ld-hard"><path d="M112 45l9 4-9 4" fill="none" stroke="#1a120a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M109 40l13 3" stroke="#1f3316" stroke-width="3" stroke-linecap="round"/><rect x="114" y="57" width="15" height="7" rx="3" fill="#fff" stroke="#1a120a" stroke-width="2"/><path d="M119 57v7M124 57v7M114 60.500h15" stroke="#1a120a" stroke-width="1.200"/><ellipse cx="107" cy="58" rx="5" ry="3.500" fill="#ff6f5a" opacity=".85"/></g><g class="ld-easy"><circle cx="117" cy="47" r="5.500" fill="#1a120a"/><circle cx="119" cy="45" r="2" fill="#fff"/><path d="M112 58q8 9 17 0z" fill="#8c2f2a" stroke="#1a120a" stroke-width="2" stroke-linejoin="round"/><ellipse cx="107" cy="57" rx="5" ry="3.500" fill="#ff8f7a" opacity=".8"/></g></svg></i><i class="ld-leg" style="left:12px;top:78px"><svg width="20" height="32"><path d="M4 2h12v20q5 1 4 8H3q-1-4 1-8z" fill="#6cb84a" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/></svg></i><i class="ld-leg b" style="left:62px;top:78px"><svg width="20" height="32"><path d="M4 2h12v20q5 1 4 8H3q-1-4 1-8z" fill="#6cb84a" stroke="#1f3316" stroke-width="2.5" stroke-linejoin="round"/></svg></i><i class="ld-drop" style="left:100px;top:32px"></i><i class="ld-drop b" style="left:114px;top:26px"></i><i class="ld-drop c" style="left:92px;top:40px"></i></div></div>
+      </div>
+      <small id="boot-s"></small></div></div>
+    <script>
+      // (the game's own translation is not here yet)
+      (function () {
+        var en = false, $ = function (id) { return document.getElementById(id); };
+        try { en = localStorage.getItem('teknoscsata.lang') === 'en'; } catch (e) { /* private mode */ }
+        var say = function (hu, eng) { return en ? eng : hu; };
+        $('boot-t').textContent = say('Betöltés…', 'Loading…');
+        // The bar. What is loaded passes real steps; when each of them came the last time on this computer is remembered, so
+        // between two steps it goes on by that clock (as one animation of the browser's own: it moves while the page stands
+        // still), and slows down before a step that has not come. `usual`: [step, ms] for the first time, the last is the end.
+        window.__ldBar = function (pic, key, usual) {
+          var KEY = 'teknoscsata.loads', all = {}, t0 = performance.now(), seen = [], from = 0, at = t0, path = [], anims = [], over = false;
+          var parts = pic ? [[pic.querySelector('.ld-fill'), 100], [pic.querySelector('.ld-train'), 0]] : [];
+          try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { /* none yet */ }
+          var old = all[key], plan = usual;
+          if (Array.isArray(old) && old.length === usual.length && old.every(function (o, i) { return o && o[0] === usual[i][0] && o[1] > (i ? old[i - 1][1] : 0) && o[1] < 60000; })) plan = old;
+          var end = plan[plan.length - 1][1], place = function (k) { return k < 0 ? 0 : 0.96 * plan[k][1] / end; };
+          var now = function () {
+            var t = performance.now() - at, p = from;
+            for (var i = 0; i < path.length; i++) { var q = path[i]; if (t < q[0]) { var a = i ? path[i - 1] : [0, from]; return a[1] + (q[1] - a[1]) * (t - a[0]) / (q[0] - a[0]); } p = q[1]; }
+            return p;
+          };
+          var go = function (to) {
+            from = now(); at = performance.now(); path = to;
+            var all = path[path.length - 1][0], was = anims;
+            anims = parts.filter(function (q) { return q[0] && q[0].animate; }).map(function (q) {
+              var x = function (p) { return 'translateX(' + (p * 100 - q[1]).toFixed(2) + '%)'; };
+              return q[0].animate([{ transform: x(from), offset: 0 }].concat(path.map(function (w) { return { transform: x(w[1]), offset: w[0] / all }; })), { duration: all, fill: 'forwards' });
+            });
+            was.forEach(function (a) { a.cancel(); });
+          };
+          var on = function (k) {                      // step k is behind us: on to the next one
+            var p = Math.max(now(), place(k)), next = Math.max(p, place(k + 1)), ms = Math.max(120, plan[k + 1][1] - (k < 0 ? 0 : plan[k][1]));
+            var after = next + (1 - next) * 0.4, to = [];
+            if (k >= 0) to.push([90, p]);
+            to.push([90 + ms, next], [90 + ms * 5, after]);
+            go(to);
+          };
+          on(-1);
+          return {
+            get at() { return now(); },
+            step: function (name) {
+              if (over) return;
+              for (var k = seen.length; k < plan.length - 1; k++) if (plan[k][0] === name) { while (seen.length <= k) seen.push(performance.now() - t0); on(k); return; }
+            },
+            done: function () {
+              if (over) return; over = true; go([[180, 1]]);
+              if (seen.length !== plan.length - 1) return;      // (not all of it was seen: nothing to learn)
+              seen.push(performance.now() - t0);
+              for (var i = 0; i < seen.length; i++) seen[i] = Math.round(Math.max(seen[i], i ? seen[i - 1] + 1 : 1));
+              all[key] = seen.map(function (t, i) { return [plan[i][0], t]; });
+              try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
+            },
+            stop: function () { over = true; anims.forEach(function (a) { a.pause(); }); },
+            // the picture is not shown any more: an animation held at its end keeps it in memory for ever, also off the page
+            free: function () { over = true; anims.forEach(function (a) { a.cancel(); }); anims = []; },
+          };
+        };
+        var bar = window.__ldBar($('boot'), 'boot', [['code', 1500], ['models', 2600], ['game', 3200], ['picture', 5000]]);
+        var slow = setTimeout(function () { if ($('boot-s')) $('boot-s').textContent = say('Még egy kis türelem: az első indulás lassabb.', 'Just a little longer: the first start is slower.'); }, 8000);
+        window.__boot = {
+          step: function (name) { bar.step(name); },
+          done: function () { clearTimeout(slow); var b = $('boot'); if (!b) return; bar.done();
+            $('boot-t').textContent = say('Kész!', 'Ready!'); $('boot-s').textContent = ''; b.className = 'ld-done';
+            setTimeout(function () { b.className = 'ld-done gone'; setTimeout(function () { bar.free(); b.remove(); }, 400); }, 850);
+          },
+          bad: function () {
+            clearTimeout(slow); var b = $('boot'); if (!b || b.className) return; b.className = 'bad'; bar.stop();
+            $('boot-t').textContent = say('Nem sikerült betölteni a játékot', 'The game could not be loaded');
+            $('boot-s').textContent = say('Nézd meg az internetet, aztán próbáld újra.', 'Check your internet connection, then try again.');
+            var r = document.createElement('button'); r.textContent = say('Újra', 'Try again'); r.onclick = function () { location.reload(); }; $('boot-s').after(r);
+          },
+        };
+        if (window.__noCode) window.__boot.bad();
+      })();
+    </script>
+  </body>
+</html>
